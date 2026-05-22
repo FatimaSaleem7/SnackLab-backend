@@ -8,6 +8,14 @@ initialize_app()
 app = Flask(__name__)
 CORS(app)
 
+from db import (
+    save_snack_session,
+    get_user_snack_history,
+    save_mission,
+    get_user_missions,
+    complete_mission,
+)
+
 from agents.utility_agent import score_snack
 from agents.ingredient_agent import explain_ingredient, explain_multiple
 from agents.menu_agent import (
@@ -36,7 +44,15 @@ def home():
 @app.route("/score-snack", methods=["POST"])
 def score():
     data = request.get_json() or {}
-    return jsonify(score_snack(data.get("ingredients", []))), 200
+    result = score_snack(data.get("ingredients", []))
+    if "error" not in result:
+        doc_id = save_snack_session(
+            ingredients=data.get("ingredients", []),
+            score_result=result,
+            user_id=data.get("user_id")
+        )
+        result["session_id"] = doc_id
+    return jsonify(result), 200
 
 
 @app.route("/explain-ingredient", methods=["POST"])
@@ -55,12 +71,43 @@ def explain():
 @app.route("/suggest-mission", methods=["POST"])
 def mission():
     data = request.get_json() or {}
-    return jsonify(
-        suggest_mission(
-            past_snacks=data.get("past_snacks", []),
-            exclude_mission_ids=data.get("completed_missions", [])
-        )
-    ), 200
+    result = suggest_mission(
+        past_snacks=data.get("past_snacks", []),
+        exclude_mission_ids=data.get("completed_missions", [])
+    )
+    doc_id = save_mission(
+        mission=result.get("mission", {}),
+        user_id=data.get("user_id")
+    )
+    result["mission_doc_id"] = doc_id
+    return jsonify(result), 200
+
+
+@app.route("/user-history", methods=["GET"])
+def user_history():
+    user_id = request.args.get("user_id")
+    if not user_id:
+        return jsonify({"error": "user_id query param required"}), 400
+    history = get_user_snack_history(user_id, limit=int(request.args.get("limit", 10)))
+    return jsonify({"history": history}), 200
+
+
+@app.route("/user-missions", methods=["GET"])
+def user_missions():
+    user_id = request.args.get("user_id")
+    if not user_id:
+        return jsonify({"error": "user_id query param required"}), 400
+    return jsonify({"missions": get_user_missions(user_id)}), 200
+
+
+@app.route("/complete-mission", methods=["POST"])
+def mark_complete():
+    data = request.get_json() or {}
+    mission_id = data.get("mission_id")
+    if not mission_id:
+        return jsonify({"error": "mission_id required"}), 400
+    complete_mission(mission_id)
+    return jsonify({"success": True, "mission_id": mission_id}), 200
 
 
 @app.route("/goal-bfs", methods=["GET"])

@@ -38,11 +38,16 @@ MISSION_LABELS = np.array([0, 1, 2, 3, 4])
 # Firebase-safe initialization
 # ============================================================
 
-X_knn_train = MISSION_PROFILES
-y_knn_train = MISSION_LABELS
+knn_model = None
+_knn_trained = False
 
-knn_model = KNeighborsClassifier(n_neighbors=1)
-knn_model.fit(X_knn_train, y_knn_train)
+def _train_knn():
+    global knn_model, _knn_trained
+    if _knn_trained:
+        return
+    knn_model = KNeighborsClassifier(n_neighbors=1)
+    knn_model.fit(MISSION_PROFILES, MISSION_LABELS)
+    _knn_trained = True
 # ============================================================
 # PROFILE FROM HISTORY
 # ============================================================
@@ -261,6 +266,7 @@ def suggest_mission(
     # KNN PREDICTION
     # ========================================================
 
+    _train_knn()
     profile = _profile_from_history(past_snacks)
 
     knn_prediction = int(

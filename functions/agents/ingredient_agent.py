@@ -66,15 +66,20 @@ def _build_nb_training_data():
 #   model.fit(X_train_count, y_train)
 # -------------------------------------------------------
 
-X_nb, y_nb = _build_nb_training_data()
+nb_model = None
+_nb_trained = False
 
-# Train/test split — same as your lab
-X_train, X_test, y_train, y_test = train_test_split(
-    X_nb, y_nb, test_size=0.2, random_state=42
-)
-
-nb_model = GaussianNB()
-nb_model.fit(X_train, y_train)
+def _train_nb():
+    global nb_model, _nb_trained
+    if _nb_trained:
+        return
+    X_nb, y_nb = _build_nb_training_data()
+    X_train, _, y_train, _ = train_test_split(
+        X_nb, y_nb, test_size=0.2, random_state=42
+    )
+    nb_model = GaussianNB()
+    nb_model.fit(X_train, y_train)
+    _nb_trained = True
 
 
 # -------------------------------------------------------
@@ -121,6 +126,7 @@ def _get_explanation(category: str) -> str:
 # STEP 4: Main function called by main.py
 # -------------------------------------------------------
 def explain_ingredient(name: str) -> dict:
+    _train_nb()
     ing = get_ingredient(name)
 
     if not ing:
@@ -176,7 +182,9 @@ def explain_multiple(ingredient_names: list) -> list:
 # Quick test — run: python ingredient_agent.py
 # -------------------------------------------------------
 if __name__ == "__main__":
-    # Print model accuracy (like model.score())
+    _train_nb()
+    X_nb, y_nb = _build_nb_training_data()
+    _, X_test, _, y_test = train_test_split(X_nb, y_nb, test_size=0.2, random_state=42)
     y_pred_test = nb_model.predict(X_test)
     print("=== Naive Bayes Model Accuracy ===")
     print(f"  Score: {nb_model.score(X_test, y_test):.2f}")
