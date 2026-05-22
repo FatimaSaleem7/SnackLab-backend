@@ -4,3 +4,8 @@ __pycache__/
 # Python virtual environment
 venv/
 *.local
+
+# Secret keys - never commit these
+serviceAccountKey.json
+*.json.key
+.env*
